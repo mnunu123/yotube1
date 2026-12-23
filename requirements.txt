@@ -1,0 +1,8 @@
+# -*- coding: utf-8 -*-  (윈도우의 pip가 한글 주석을 읽을 수 있게 첫 줄에 둔다)
+# 유튜브가 자주 바뀌어서 yt-dlp만 최신을 따라간다. 버전에 dev를 적어 두면 pip가 매일 나오는 nightly까지 찾는다.
+# default: 유튜브 해석에 필요한 부품, deno: 그 부품을 돌리는 실행기
+yt-dlp[default,deno]>=2026.12.12.1.dev0
+
+imageio-ffmpeg==0.8.2
+fastapi==0.168.4
+uvicorn==0.58.0

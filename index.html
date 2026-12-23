@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유튜브 영상 받기</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Cpath fill='%23bfbfbf' d='M0 0h1v7H0z'/%3E%3Cpath fill='%23bfbf00' d='M1 0h1v7H1z'/%3E%3Cpath fill='%2300bfbf' d='M2 0h1v7H2z'/%3E%3Cpath fill='%2300bf00' d='M3 0h1v7H3z'/%3E%3Cpath fill='%23bf00bf' d='M4 0h1v7H4z'/%3E%3Cpath fill='%23bf0000' d='M5 0h1v7H5z'/%3E%3Cpath fill='%230000bf' d='M6 0h1v7H6z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+  :root {
+    --grey: #e2e2e2;
+    --ink: #151515;
+    --soft: #565656;
+    --rule: #b0b0b0;
+    --fault: #a80000;
+    --focus: #0000bf;
+    /* 방송 화면조정용 컬러바의 일곱 색 */
+    --bars: #bfbfbf 0 14.3%, #bfbf00 0 28.6%, #00bfbf 0 42.9%, #00bf00 0 57.1%, #bf00bf 0 71.4%, #bf0000 0 85.7%, #0000bf 0;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+
+  body {
+    background: var(--grey);
+    color: var(--ink);
+    font: 400 16px/1.55 "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: 44px 20px 64px; }
+  h1 { margin-bottom: 20px; font-size: 28px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
+  h2 { font-size: 21px; font-weight: 600; line-height: 1.4; letter-spacing: -.01em; overflow-wrap: anywhere; }
+
+  button, input { font: inherit; color: inherit; border-radius: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .55; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  form { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; }
+  form label { grid-column: 1 / -1; }
+  input { min-width: 0; height: 52px; padding: 0 14px; border: 1px solid var(--ink); background: #fff; }
+  input::placeholder { color: #767676; }
+
+  .solid { min-height: 52px; padding: 0 22px; border: 0; border-radius: 2px; background: var(--ink); color: #fff; font-weight: 600; text-decoration: none; }
+  .solid:hover:enabled, a.solid:hover { background: #3a3a3a; }
+  .text { padding: 6px 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; }
+
+  #error { margin-top: 12px; color: var(--fault); font-weight: 600; }
+
+  .monitor {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    margin-top: 24px;
+    overflow: hidden;
+    background:
+      linear-gradient(90deg, #00214c 0 17.9%, #fff 0 35.7%, #32006a 0 53.6%, #131313 0) bottom / 100% 25% no-repeat,
+      linear-gradient(90deg, #0000bf 0 14.3%, #131313 0 28.6%, #bf00bf 0 42.9%, #131313 0 57.1%, #00bfbf 0 71.4%, #131313 0 85.7%, #bfbfbf 0) 0 73% / 100% 9% no-repeat,
+      linear-gradient(90deg, var(--bars)) top / 100% 68% no-repeat;
+  }
+  #caption { padding: 8px 16px; background: #000; color: #fff; font-weight: 600; text-align: center; }
+  #thumbnail { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #meter { position: absolute; inset: auto 0 0; height: 14px; background: #000; }
+  #meter i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--bars));
+    clip-path: inset(0 calc(100% - var(--done, 0) * 1%) 0 0);
+    transition: clip-path .5s linear;
+  }
+  #meter.merging i { animation: slide 1.4s linear infinite; }
+  @keyframes slide { to { background-position: 680px 0; } }
+
+  #video { margin-top: 18px; }
+  .byline { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 2px; color: var(--soft); }
+
+  #pick, #progress, #finished { margin-top: 18px; }
+  .choice { display: grid; grid-template-columns: 1fr auto; gap: 0 20px; width: 100%; align-items: baseline; text-align: left; }
+  .choice span:nth-child(even) { text-align: right; }
+  #best { padding: 14px 20px; line-height: 1.5; }
+  #best strong { font-size: 19px; }
+  #best .sub { color: #cfcfcf; font-weight: 400; }
+
+  details { margin-top: 14px; }
+  summary { width: fit-content; padding: 6px 0; cursor: pointer; }
+  ul { padding: 0; border-top: 1px solid var(--rule); list-style: none; }
+  li .choice { padding: 11px 12px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; }
+  li .choice:hover { background: #fff; }
+  li .choice:focus-visible { outline-offset: -3px; }
+  li b { font-weight: 600; }
+  li .sub { color: var(--soft); font-size: 15px; }
+
+  .headline { font-size: 21px; font-weight: 600; }
+  #file-name { overflow-wrap: anywhere; }
+  #numbers { display: flex; flex-wrap: wrap; gap: 0 22px; min-height: 1.55em; color: var(--soft); }
+  #progress .text { margin-top: 8px; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 14px; }
+  .actions .solid { display: grid; place-items: center; }
+
+  @media (max-width: 520px) {
+    main { padding-top: 28px; }
+    form { grid-template-columns: 1fr; }
+    #best { padding-inline: 16px; }
+    #best strong { font-size: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #meter i { transition: none; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>유튜브 영상 받기</h1>
+
+  <form id="form">
+    <label for="url">유튜브 주소</label>
+    <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" autofocus required placeholder="https://www.youtube.com/watch?v=">
+    <button id="find" class="solid">영상 찾기</button>
+  </form>
+  <p id="error" role="alert" hidden></p>
+
+  <div class="monitor">
+    <p id="caption" role="status"></p>
+    <img id="thumbnail" alt="" hidden>
+    <div id="meter" role="progressbar" aria-label="받은 정도" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+  </div>
+
+  <section id="video" hidden>
+    <h2 id="title"></h2>
+    <p class="byline"><span id="channel"></span><span id="duration"></span></p>
+
+    <div id="pick">
+      <button id="best" class="solid choice" type="button"></button>
+      <details id="others">
+        <summary>다른 화질</summary>
+        <ul id="list"></ul>
+      </details>
+    </div>
+
+    <div id="progress" hidden>
+      <p class="headline"><span id="state" role="status"></span> <span id="percent"></span></p>
+      <p id="numbers"><span id="amount"></span><span id="speed"></span><span id="left"></span></p>
+      <button id="cancel" class="text" type="button">취소</button>
+    </div>
+
+    <div id="finished" hidden>
+      <p class="headline" role="status">다 받았어요</p>
+      <p>브라우저의 다운로드 폴더에 저장돼요.</p>
+      <p id="file-name"></p>
+      <div class="actions">
+        <a id="save" class="solid" download>파일 다시 저장</a>
+        <button id="again" class="text" type="button">다른 화질로 받기</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const IDLE = "주소를 넣으면 영상이 여기 나와요";
+let video = null; // 찾은 영상
+let job = null; // 받는 중인 작업 { id, video, saved }
+
+/* 서버에 묻기 */
+
+async function api(path, options) {
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error("프로그램이 꺼져 있어요. start.bat을 다시 실행해주세요.");
+  }
+  if (response.ok) return response.json();
+  const { error } = await response.json().catch(() => ({}));
+  throw new Error(error || (response.status === 404 ? "받던 기록이 없어졌어요. 다시 받아주세요." : "요청을 처리하지 못했어요. 다시 해주세요."));
+}
+
+const post = (path, body) => api(path, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/* 글자로 바꾸기 */
+
+function size(bytes) {
+  if (!bytes) return "";
+  return bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)}GB` : `${Math.max(1, Math.round(bytes / 2 ** 20))}MB`;
+}
+
+function clock(seconds) {
+  if (!seconds) return "";
+  const s = Math.round(seconds);
+  const pad = (n) => String(n).padStart(2, "0");
+  const minutes = Math.floor(s / 60) % 60;
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(minutes)}:${pad(s % 60)}` : `${minutes}:${pad(s % 60)}`;
+}
+
+function wait(seconds) {
+  const s = Math.ceil(seconds);
+  if (s >= 3600) return `${Math.floor(s / 3600)}시간 ${Math.floor((s % 3600) / 60)}분`;
+  return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;
+}
+
+/* 화면 바꾸기 */
+
+function showError(message) {
+  $("error").textContent = message;
+  $("error").hidden = !message;
+}
+
+function showPart(name) {
+  for (const id of ["pick", "progress", "finished"]) $(id).hidden = id !== name;
+  $("meter").hidden = name !== "progress";
+  $("url").disabled = $("find").disabled = name === "progress";
+}
+
+function showCaption(text) {
+  $("video").hidden = $("thumbnail").hidden = true;
+  $("caption").textContent = text;
+}
+
+function fillChoice(button, choice, isBest) {
+  const cells = isBest
+    ? [["strong", "최고 화질로 받기"], ["span", choice.label], ["span", `${choice.width}×${choice.height}`, "sub"], ["span", size(choice.bytes), "sub"]]
+    : [["b", choice.label], ["span", size(choice.bytes)], ["span", choice.note || `${choice.width}×${choice.height}`, "sub"], ["span", ""]];
+  button.replaceChildren(...cells.map(([tag, text, className = ""]) => Object.assign(document.createElement(tag), { textContent: text, className })));
+  button.onclick = () => download(choice);
+}
+
+function showVideo(found) {
+  video = found;
+  $("title").textContent = found.title;
+  $("channel").textContent = found.channel;
+  $("duration").textContent = clock(found.duration);
+  $("thumbnail").src = found.thumbnail || "";
+  $("thumbnail").hidden = !found.thumbnail;
+  $("caption").textContent = found.title; // 썸네일이 가리고, 썸네일이 없으면 보인다
+
+  // HDR 영상은 일반 모니터에서 색이 뿌옇게 보여서, HDR 화면일 때만 먼저 권한다
+  const hdrScreen = matchMedia("(dynamic-range: high)").matches;
+  const best = found.choices.find((choice) => hdrScreen || !choice.hdr) || found.choices[0];
+  fillChoice($("best"), best, true);
+
+  const others = found.choices.filter((choice) => choice !== best);
+  $("others").hidden = !others.length;
+  $("others").open = false;
+  $("list").replaceChildren(...others.map((choice) => {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "choice" });
+    fillChoice(button, choice, false);
+    const item = document.createElement("li");
+    item.append(button);
+    return item;
+  }));
+
+  showPart("pick");
+  $("video").hidden = false;
+}
+
+function showStatus(now) {
+  const percent = now.total ? Math.min(100, Math.floor((now.received / now.total) * 100)) : 0;
+  const receiving = now.state === "downloading";
+  $("state").textContent = {
+    waiting: "앞의 다운로드가 끝나길 기다리는 중",
+    preparing: "받을 준비 중",
+    downloading: "받는 중",
+    merging: "영상과 소리를 합치는 중",
+  }[now.state] || "";
+  $("percent").textContent = receiving && now.total ? `${percent}%` : "";
+  $("amount").textContent = receiving ? [size(now.received) || "0MB", size(now.total)].filter(Boolean).join(" / ") : "";
+  $("speed").textContent = receiving && now.speed ? `초당 ${size(now.speed)}` : "";
+  $("left").textContent = receiving && now.seconds_left ? `${wait(now.seconds_left)} 남음` : "";
+  $("meter").style.setProperty("--done", now.state === "merging" ? 100 : percent);
+  $("meter").setAttribute("aria-valuenow", percent);
+  $("meter").classList.toggle("merging", now.state === "merging");
+  document.title = receiving ? `${percent}% ${job.video.title}` : "유튜브 영상 받기";
+}
+
+/* 찾기, 받기 */
+
+async function find() {
+  const url = $("url").value.trim();
+  if (!url || $("find").disabled) return;
+  remember(null);
+  showError("");
+  showCaption("영상을 찾는 중이에요");
+  $("find").disabled = true;
+  try {
+    showVideo(await post("/api/find", { url }));
+  } catch (error) {
+    showCaption(IDLE);
+    showError(error.message);
+  } finally {
+    $("find").disabled = false;
+  }
+}
+
+async function download(choice) {
+  showError("");
+  try {
+    const { id } = await post("/api/jobs", { video_id: video.id, format_id: choice.format_id });
+    remember({ id, video, saved: false });
+    follow();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function follow() {
+  showStatus({ state: "preparing", received: 0, total: 0 });
+  showPart("progress");
+  try {
+    for (;;) {
+      const now = await api(`/api/jobs/${job.id}`);
+      if (now.state === "done") return finish(now);
+      if (now.state === "cancelled") break;
+      if (now.state === "failed") throw new Error(now.error);
+      showStatus(now);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  } catch (error) {
+    showError(error.message);
+  }
+  document.title = "유튜브 영상 받기";
+  remember(null);
+  showPart("pick");
+}
+
+function finish(now) {
+  document.title = "유튜브 영상 받기";
+  $("file-name").textContent = now.file_name;
+  $("save").href = `/api/jobs/${job.id}/file`;
+  showPart("finished");
+  if (!job.saved) {
+    $("save").click();
+    remember({ ...job, saved: true });
+  }
+}
+
+// 새로고침해도 받던 화면으로 돌아오게 탭에 적어 둔다
+function remember(next) {
+  job = next;
+  try {
+    if (next) sessionStorage.setItem("job", JSON.stringify(next));
+    else sessionStorage.removeItem("job");
+  } catch {}
+}
+
+$("form").addEventListener("submit", (event) => { event.preventDefault(); find(); });
+$("url").addEventListener("paste", () => setTimeout(find));
+$("url").addEventListener("focus", () => $("url").select());
+$("thumbnail").addEventListener("error", () => { $("thumbnail").hidden = true; });
+$("cancel").addEventListener("click", () => api(`/api/jobs/${job.id}`, { method: "DELETE" }).catch(() => {}));
+$("again").addEventListener("click", () => { remember(null); showPart("pick"); });
+
+showCaption(IDLE);
+try { job = JSON.parse(sessionStorage.getItem("job")); } catch {}
+if (job) {
+  showVideo(job.video);
+  follow();
+}
+</script>
+</body>
+</html>
