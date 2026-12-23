@@ -17,6 +17,7 @@ import downloader
 
 INDEX = Path(__file__).with_name("index.html")
 PORT = int(os.environ.get("PORT", 8420))
+PORT_FILE = downloader.WORK_DIR / "port"  # 지금 켜져 있는 사이트의 포트. 두 번 켜는 것을 알아채는 데 쓴다.
 
 app = FastAPI(title="yotube1", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -91,6 +92,15 @@ def is_running(port):
         connection.close()
 
 
+def running_port():
+    """사이트가 이미 켜져 있으면 그 포트를, 아니면 None을 돌려준다."""
+    try:
+        port = int(PORT_FILE.read_text())
+    except (OSError, ValueError):
+        return None
+    return port if is_running(port) else None
+
+
 def open_when_ready(port):
     while not is_running(port):
         time.sleep(0.2)
@@ -110,12 +120,14 @@ def free_port():
 
 
 def main():
-    if is_running(PORT):
+    port = running_port()
+    if port:
         print("이미 켜져 있어서 브라우저만 엽니다.", flush=True)
-        webbrowser.open(f"http://127.0.0.1:{PORT}")
+        webbrowser.open(f"http://127.0.0.1:{port}")
         return
     downloader.clear_work_dir()
     port = free_port()
+    PORT_FILE.write_text(str(port))
     print(f"\n사이트를 켰습니다: http://127.0.0.1:{port}\n끄려면 이 창을 닫으세요.\n", flush=True)
     threading.Thread(target=open_when_ready, args=[port], daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
